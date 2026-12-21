@@ -83,3 +83,26 @@ test('calendarName returns the calendar owner label', async () => {
   const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ summary: 'me@x.org', items: [] }) }) });
   assert.equal(await g.calendarName(), 'me@x.org');
 });
+
+test('deleteEvent sends DELETE and accepts an empty 204 reply', async () => {
+  let seen;
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async (u, i) => { seen = { u, i }; return { ok: true, status: 204, json: async () => { throw new Error('no body'); } }; } });
+  await g.deleteEvent('abc123');
+  assert.equal(seen.i.method, 'DELETE');
+  assert.ok(seen.u.endsWith('/events/abc123'));
+});
+test('deleteEvent treats already-gone (404/410) as done', async () => {
+  for (const status of [404, 410]) {
+    const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async () => ({ ok: false, status, json: async () => ({ error: { message: 'gone' } }) }) });
+    await g.deleteEvent('x');
+  }
+});
+test('deleteEvent signed out -> NOT_SIGNED_IN', async () => {
+  await assert.rejects(() => createGoogle({ clientId: 'c', store: memStore() }).deleteEvent('x'), { code: 'NOT_SIGNED_IN' });
+});
+test('deleteEvent encodes the id', async () => {
+  let url;
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async (u) => { url = u; return { ok: true, status: 204, json: async () => ({}) }; } });
+  await g.deleteEvent('a/b?c');
+  assert.ok(url.endsWith('/events/a%2Fb%3Fc'));
+});

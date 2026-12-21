@@ -89,6 +89,17 @@
     </section>
   </div>
 </main>
+<dialog id="evdlg" aria-labelledby="evdlgTitle">
+  <h2 id="evdlgTitle"></h2>
+  <p id="evdlgWhen" class="hint"></p>
+  <p>Deleting removes it from your Google Calendar. This can't be undone from here.</p>
+  <div id="evdlgCopy" class="hint"></div>
+  <p id="evdlgMsg" role="status"></p>
+  <div class="row">
+    <button id="evdlgDelete" class="btn danger">Delete event</button>
+    <button id="evdlgClose" class="btn">Keep it</button>
+  </div>
+</dialog>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="module" src="app.js"></script>
 </body>

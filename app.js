@@ -4,6 +4,7 @@ import { createGoogle } from './lib/google.js';
 
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const $ = (id) => document.getElementById(id);
+let monthEvents = [];
 let image = null; // {base64, mediaType}
 let view = new Date(); view.setDate(1);
 
@@ -54,7 +55,7 @@ async function signIn() {
   try { await g.signIn(); localStorage.setItem('g_seen', '1'); await refreshAuth(); loadMonth(); } catch (e) { $('msg').textContent = e.message; $('msg').className = 'err'; }
 }
 async function refreshAuth() {
-  $('auth').innerHTML = g.isSignedIn() ? '<span class="ok">Calendar connected</span>' : '<button id="signin" class="btn sm primary" aria-label="Sign in with Google">Sign in</button>';
+  $('auth').innerHTML = g.isSignedIn() ? '<span class="ok" role="img" aria-label="Calendar connected"><span class="lbl">Calendar connected</span></span>' : '<button id="signin" class="btn sm primary" aria-label="Sign in with Google">Sign in</button>';
   $('signin')?.addEventListener('click', signIn);
   return g.isSignedIn();
 }
@@ -125,12 +126,16 @@ const REM_TIMED = [['', 'Calendar default'], ['none', 'No reminder'], ['0', 'At 
 const REM_ALLDAY = [['', 'Calendar default'], ['none', 'No reminder'], ['900', 'Day before, 9 AM'], ['2340', '2 days before, 9 AM'], ['9540', '1 week before, 9 AM']];
 const remOptions = (allDay, cur) => (allDay ? REM_ALLDAY : REM_TIMED).map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
 
-async function copyEvent(ev, email, status) {
+const copies = () => { try { return JSON.parse(localStorage.getItem('copies')) || {}; } catch { return {}; } };
+const saveCopy = (mainId, copyId) => { const m = copies(); m[mainId] = copyId; const k = Object.keys(m); if (k.length > 200) delete m[k[0]]; localStorage.setItem('copies', JSON.stringify(m)); };
+
+async function copyEvent(ev, email, status, mainId) {
   const line = document.createElement('div');
   status.appendChild(line);
   const tryCopy = async () => {
     try {
       const r = await g2.createEvent(ev, tz);
+      saveCopy(mainId, r.id);
       line.className = 'ok'; line.textContent = `Also added to ${r.account || email}`;
     } catch (e) {
       line.className = 'err';
@@ -185,7 +190,7 @@ function renderCard(ev) {
       status.innerHTML = `Added${r.account ? ' to ' + esc(r.account) : ''}. <a href="${esc(r.htmlLink)}" target="_blank" rel="noopener">Open in Google Calendar</a>`;
       loadMonth();
       const copyTo = setting('copyEmail');
-      if (copyTo) await copyEvent(ev, copyTo, status);
+      if (copyTo) await copyEvent(ev, copyTo, status, r.id);
     } catch (err) {
       e.target.disabled = false; status.className = 'status err';
       if (err.code === 'NOT_SIGNED_IN') { status.innerHTML = 'Google sign-in expired. <button class="btn sm" id="resign">Sign in again</button>'; status.querySelector('#resign').addEventListener('click', signIn); refreshAuth(); }
@@ -202,6 +207,43 @@ function renderCard(ev) {
   });
   $('review').appendChild(el);
 }
+
+// ---- delete a scheduled event ----
+let openId = null;
+function openEventDialog(id) {
+  const e = monthEvents.find((x) => x.id === id);
+  if (!e) return;
+  openId = id;
+  $('evdlgTitle').textContent = e.title;
+  $('evdlgWhen').textContent = new Date(e.date + 'T00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + (e.startTime ? `, ${e.startTime}` : ', all day');
+  $('evdlgCopy').textContent = copies()[id] ? `The copy on ${setting('copyEmail') || 'your second account'} will be deleted too` : '';
+  $('evdlgMsg').textContent = ''; $('evdlgMsg').className = '';
+  $('evdlgDelete').disabled = false;
+  $('evdlg').showModal();
+}
+for (const box of ['grid', 'agenda']) $(box).addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openEventDialog(b.dataset.id); });
+$('evdlgClose').addEventListener('click', () => $('evdlg').close());
+$('evdlgDelete').addEventListener('click', async () => {
+  const id = openId, msg = $('evdlgMsg');
+  const title = $('evdlgTitle').textContent;
+  $('evdlgDelete').disabled = true; msg.className = ''; msg.textContent = 'Deleting';
+  try {
+    await g.deleteEvent(id);
+  } catch (err) {
+    $('evdlgDelete').disabled = false; msg.className = 'err';
+    msg.textContent = err.code === 'NOT_SIGNED_IN' ? 'Google sign-in expired. Close this, tap Sign in, then try again' : err.message;
+    return;
+  }
+  const copyId = copies()[id];
+  let note = '';
+  if (copyId) {
+    try { await g2.deleteEvent(copyId); const m = copies(); delete m[id]; localStorage.setItem('copies', JSON.stringify(m)); }
+    catch (err) { note = ` The copy on ${setting('copyEmail')} was not deleted (${err.code === 'NOT_SIGNED_IN' ? 'sign in to that account first' : err.message}).`; }
+  }
+  $('evdlg').close();
+  await loadMonth();
+  $('calmsg').textContent = `Deleted "${title}".${note}`;
+});
 
 // ---- month view ----
 async function loadMonth() {
@@ -220,15 +262,16 @@ async function loadMonth() {
     if (i >= 35 && d.getMonth() !== m - 1) break;
     const key = d.toLocaleDateString('en-CA');
     const cls = [d.getMonth() !== m - 1 ? 'out' : '', key === todayKey ? 'today' : ''].join(' ');
-    const evs = (by[key] || []).slice(0, 3).map((e) => `<i class="ev" title="${esc(e.title)}"><span class="t">${esc((e.startTime ? e.startTime + ' ' : '') + e.title)}</span></i>`).join('');
+    const evs = (by[key] || []).slice(0, 3).map((e) => `<button type="button" class="ev" data-id="${esc(e.id)}" aria-label="${esc(e.title)}" title="${esc(e.title)}"><span class="t">${esc((e.startTime ? e.startTime + ' ' : '') + e.title)}</span></button>`).join('');
     html += `<div class="${cls}"><span class="d">${d.getDate()}</span><div class="evs">${evs}</div></div>`;
   }
+  monthEvents = events;
   $('grid').innerHTML = html;
   const days = Object.keys(by).sort();
   $('agenda').innerHTML = days.length
     ? days.map((k) => by[k].map((e, i) => {
         const dt = new Date(k + 'T00:00');
-        return `<div class="ag"><span class="when">${i ? '' : dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span class="what">${esc(e.title)}${e.startTime ? `<span class="time">${e.startTime}</span>` : ''}</span></div>`;
+        return `<button type="button" class="ag" data-id="${esc(e.id)}"><span class="when">${i ? '' : dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span class="what">${esc(e.title)}${e.startTime ? `<span class="time">${e.startTime}</span>` : ''}</span></button>`;
       }).join('')).join('')
     : '<p class="empty">Nothing on the calendar this month</p>';
 }
