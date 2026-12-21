@@ -11,7 +11,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Public by design: a Google OAuth client ID is not a secret.
 const CLIENT_ID = '533608465466-82eolnbvppjsr8kbmd2vbtca47ord8c2.apps.googleusercontent.com';
 const setting = (k) => localStorage.getItem(k) || '';
-let g = createGoogle({ clientId: CLIENT_ID });
+let g = createGoogle({ clientId: CLIENT_ID, store: localStorage });
 
 // ---- theme ----
 const COLORS = { Green: '#2f6b4f', Blue: '#2b5fa8', Purple: '#6b4ba1', Rose: '#b23a5a', Amber: '#a8501f', Slate: '#3f4a5a' };
@@ -38,16 +38,16 @@ showSettings(!setting('apiKey'));
 $('gear').addEventListener('click', () => showSettings($('settings').hidden));
 $('saveSettings').addEventListener('click', () => {
   localStorage.setItem('apiKey', $('apiKey').value.trim());
-  g = createGoogle({ clientId: CLIENT_ID });
+  g = createGoogle({ clientId: CLIENT_ID, store: localStorage });
   showSettings(false); refreshAuth(); loadMonth();
 });
 $('clearSettings').addEventListener('click', () => {
-  localStorage.removeItem('apiKey'); sessionStorage.clear();
-  $('apiKey').value = ''; g = createGoogle({ clientId: CLIENT_ID }); refreshAuth(); loadMonth();
+  localStorage.removeItem('apiKey'); localStorage.removeItem('g_token'); localStorage.removeItem('g_seen');
+  $('apiKey').value = ''; g = createGoogle({ clientId: CLIENT_ID, store: localStorage }); refreshAuth(); loadMonth();
 });
 
 async function signIn() {
-  try { await g.signIn(); await refreshAuth(); loadMonth(); } catch (e) { $('msg').textContent = e.message; $('msg').className = 'err'; }
+  try { await g.signIn(); localStorage.setItem('g_seen', '1'); await refreshAuth(); loadMonth(); } catch (e) { $('msg').textContent = e.message; $('msg').className = 'err'; }
 }
 async function refreshAuth() {
   $('auth').innerHTML = g.isSignedIn() ? '<span class="ok">Calendar connected</span>' : '<button id="signin" class="btn sm primary">Sign in with Google</button>';
@@ -174,4 +174,10 @@ async function loadMonth() {
 $('prev').addEventListener('click', () => { view.setMonth(view.getMonth() - 1); loadMonth(); });
 $('next').addEventListener('click', () => { view.setMonth(view.getMonth() + 1); loadMonth(); });
 
-refreshAuth().then(loadMonth);
+// Token lasts about an hour. When it has lapsed, try to renew quietly; if Google needs a tap, the button stays.
+async function renewQuietly() {
+  if (g.isSignedIn() || !setting('g_seen')) return;
+  try { await g.silentSignIn(); await refreshAuth(); loadMonth(); } catch { /* needs a tap */ }
+}
+refreshAuth().then(loadMonth).then(renewQuietly);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renewQuietly(); });

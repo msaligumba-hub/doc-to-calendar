@@ -45,3 +45,14 @@ test('sign-in always shows the account chooser', async () => {
   assert.equal(cfg.prompt, 'select_account');
   assert.equal(JSON.parse(store.getItem('g_token')).value, 'X');
 });
+
+test('silentSignIn asks Google for no prompt', async () => {
+  let cfg;
+  const gis = () => ({ accounts: { oauth2: { initTokenClient: (c) => { cfg = c; return { requestAccessToken: () => c.callback({ access_token: 'X', expires_in: 3600 }) }; } } } });
+  await createGoogle({ clientId: 'c', store: memStore(), gis }).silentSignIn();
+  assert.equal(cfg.prompt, 'none');
+});
+test('silent sign-in failure rejects, not hangs', async () => {
+  const gis = () => ({ accounts: { oauth2: { initTokenClient: (c) => ({ requestAccessToken: () => c.error_callback({ type: 'popup_failed_to_open' }) }) } } });
+  await assert.rejects(() => createGoogle({ clientId: 'c', store: memStore(), gis }).silentSignIn(), /popup_failed_to_open/);
+});
