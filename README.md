@@ -19,7 +19,7 @@ Create a key at console.anthropic.com and set a **low monthly spending limit**. 
 
 ## Use
 
-Open the site, open **Settings**, paste the Claude key and the Google client ID, Save, then **Sign in with Google**. Google asks you to approve again about once an hour.
+Open the site, open **Settings**, paste the Claude key (the Google client ID is built in), Save, then **Sign in with Google**. Google asks you to approve again about once an hour.
 
 Anyone with access to your browser profile can read the saved key. Use it only on your own devices.
 
