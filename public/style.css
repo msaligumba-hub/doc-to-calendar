@@ -1,0 +1,26 @@
+:root { --ink:#1f2933; --muted:#6b7785; --line:#d9dee4; --accent:#1a5fb4; --bg:#f5f6f8; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.4 system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#fff; border-bottom:1px solid var(--line); }
+h1 { font-size:1.2rem; margin:0; } h2 { font-size:1.05rem; margin:0 0 8px; }
+main { max-width:900px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; }
+button, .btn { font:inherit; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block; }
+button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+button:disabled { opacity:.5; cursor:default; }
+textarea, input[type=text], input[type=date], input[type=time] { width:100%; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+label { display:block; margin:10px 0 4px; font-size:.9rem; color:var(--muted); }
+label.file { color:var(--ink); }
+#preview img { max-width:200px; max-height:200px; margin:8px 0; border-radius:6px; }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:0 12px; }
+.fields .wide { grid-column:1/-1; }
+.actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center; }
+.warn { background:#fff4d6; border:1px solid #e6c96a; padding:6px 10px; border-radius:6px; margin-bottom:8px; font-size:.9rem; }
+.ok { color:#1b7a3a; } .err { color:#b42318; }
+.monthbar { display:flex; justify-content:space-between; align-items:center; } .monthbar h2 { margin:0; }
+.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:1px; background:var(--line); border:1px solid var(--line); margin-top:8px; }
+.grid > div { background:#fff; min-height:64px; padding:3px; font-size:.75rem; overflow:hidden; }
+.grid .dow { min-height:0; text-align:center; font-weight:600; background:#fafbfc; }
+.grid .today .d { background:var(--accent); color:#fff; border-radius:50%; display:inline-block; width:1.5em; text-align:center; }
+.grid .out { background:#fafbfc; color:#aab; }
+.ev { background:#e3edfb; border-radius:3px; margin-top:2px; padding:1px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

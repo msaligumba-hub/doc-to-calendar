@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc to Calendar</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Doc to Calendar</h1>
+  <div id="auth"></div>
+</header>
+<main>
+  <section class="card">
+    <h2>Add events</h2>
+    <label class="file">Take or choose a photo
+      <input id="photo" type="file" accept="image/*" capture="environment">
+    </label>
+    <div id="preview"></div>
+    <label for="text">Or paste a message</label>
+    <textarea id="text" rows="5" placeholder="Youth night Friday Jan 9 at 6:30pm in the fellowship hall"></textarea>
+    <button id="extract">Extract events</button>
+    <p id="msg" role="status"></p>
+  </section>
+  <section id="review"></section>
+  <section class="card">
+    <div class="monthbar">
+      <button id="prev" aria-label="Previous month">&lsaquo;</button>
+      <h2 id="monthTitle"></h2>
+      <button id="next" aria-label="Next month">&rsaquo;</button>
+    </div>
+    <div id="grid" class="grid"></div>
+    <p id="calmsg"></p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
