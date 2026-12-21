@@ -37,7 +37,8 @@ test('request shape with image', async () => {
   assert.equal(init.headers['anthropic-dangerous-direct-browser-access'], 'true');
   assert.equal(init.headers['x-api-key'], 'k');
   assert.equal(body.model, 'claude-sonnet-5-5');
-  assert.deepEqual(body.tool_choice, { type: 'tool', name: 'record_events' });
+  assert.deepEqual(body.tool_choice, { type: 'auto' });
+  assert.equal(body.tools[0].name, 'record_events');
   assert.ok(body.messages[0].content.some((b) => b.type === 'image' && b.source.data === 'QUJD'));
 });
 test('events with no title or bad date are dropped', async () => {
@@ -46,4 +47,9 @@ test('events with no title or bad date are dropped', async () => {
 });
 test('API error surfaces its message', async () => {
   await assert.rejects(() => extractEvents({ ...fake([], false, 401), text: 'x', ...opts }), /bad key/);
+});
+
+test('reply without the tool call is an error, not "no events"', async () => {
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'Sorry' }] }) });
+  await assert.rejects(() => extractEvents({ fetchImpl, text: 'x', ...opts }), /did not return/);
 });
