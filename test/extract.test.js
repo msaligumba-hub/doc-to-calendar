@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEvents } from '../site/lib/extract.js';
+import { extractEvents } from '../lib/extract.js';
 
 const fake = (events, ok = true, status = 200) => {
   const calls = [];

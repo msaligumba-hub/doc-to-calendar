@@ -4,8 +4,8 @@ Take a photo of a document or paste a message. Claude reads the events, you chec
 
 ## Hosting (GitHub Pages + your domain)
 
-1. Repo **Settings > Pages > Source: GitHub Actions**. Each push to `main` deploys the `site/` folder.
-2. Custom domain: in Settings > Pages enter e.g. `calendar.marksph.art`, and at your DNS provider add a `CNAME` record `calendar` pointing to `msaligumba-hub.github.io`. Tick **Enforce HTTPS** once it is available. The repo already includes `site/CNAME` with this domain.
+1. Repo **Settings > Pages > Source: Deploy from a branch**, branch `main`, folder `/ (root)`. Every push publishes the files in the repo root (`.nojekyll` turns off Jekyll).
+2. Custom domain `calendar.marksph.art`: the `CNAME` file in the repo holds it, and DNS has a `CNAME` record `calendar` pointing to `msaligumba-hub.github.io`. Tick **Enforce HTTPS**.
 
 ## Google setup (once)
 
@@ -27,5 +27,5 @@ Anyone with access to your browser profile can read the saved key. Use it only o
 
 ```
 npm test
-npm start   # serves site/ at http://localhost:3000
+npm start   # serves the repo root at http://localhost:3000
 ```

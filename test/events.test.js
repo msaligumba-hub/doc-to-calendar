@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toGoogleEvent } from '../site/lib/events.js';
+import { toGoogleEvent } from '../lib/events.js';
 
 const base = { title: 'T', date: '2026-01-09', startTime: null, endTime: null, location: '', notes: '', yearAssumed: false };
 
