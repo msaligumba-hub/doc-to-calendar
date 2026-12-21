@@ -50,10 +50,15 @@ async function signIn() {
   try { await g.signIn(); localStorage.setItem('g_seen', '1'); await refreshAuth(); loadMonth(); } catch (e) { $('msg').textContent = e.message; $('msg').className = 'err'; }
 }
 async function refreshAuth() {
-  $('auth').innerHTML = g.isSignedIn() ? '<span class="ok">Calendar connected</span>' : '<button id="signin" class="btn sm primary">Sign in with Google</button>';
+  $('auth').innerHTML = g.isSignedIn() ? '<span class="ok">Calendar connected</span>' : '<button id="signin" class="btn sm primary" aria-label="Sign in with Google">Sign in</button>';
   $('signin')?.addEventListener('click', signIn);
   return g.isSignedIn();
 }
+
+$('refresh').addEventListener('click', () => {
+  if ($('review').children.length && !confirm('Refresh the app? Events you have not added yet will be lost.')) return;
+  location.reload();
+});
 
 // ---- photo ----
 $('photo').addEventListener('change', async (e) => {
@@ -103,12 +108,19 @@ function renderCard(ev) {
   el.className = 'ev-card';
   el.innerHTML =
     (ev.yearAssumed ? '<div class="warn">The year was not written, so I assumed it. Check the date</div>' : '') +
-    `<div class="ev-top"><div class="leaf">${leaf(ev.date)}</div><div class="t">${field('title', 'Title', 'text', ev.title)}</div></div>` +
+    `<div class="ev-top"><div class="leaf">${leaf(ev.date)}</div><div class="t">${field('title', 'Title', 'text', ev.title)}</div>` +
+    '<button class="icon-btn del" data-act="del" aria-label="Remove this event"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg></button></div>' +
     `<div class="fields">${field('date', 'Date', 'date', ev.date, 'wide')}` +
     `${field('startTime', 'Start', 'time', ev.startTime || '')}${field('endTime', 'End', 'time', ev.endTime || '')}` +
     `${field('location', 'Location', 'text', ev.location, 'wide')}${field('notes', 'Notes', 'text', ev.notes, 'wide')}` +
     `<div class="wide"><label>Reminder<select data-f="reminder">${remOptions(!ev.startTime, '')}</select></label></div></div>` +
     '<div class="actions"><button class="btn primary" data-act="add">Add to Google Calendar</button><button class="btn" data-act="ics">Download .ics</button><div class="status" role="status"></div></div>';
+  el.querySelector('[data-act=del]').addEventListener('click', () => {
+    el.remove();
+    const left = $('review').children.length;
+    $('msg').className = '';
+    $('msg').textContent = left ? `${left} event${left > 1 ? 's' : ''} left to check` : 'All events removed';
+  });
   const rem = el.querySelector('[data-f=reminder]');
   el.querySelector('[data-f=startTime]').addEventListener('input', (e) => {
     const was = rem.value; rem.innerHTML = remOptions(!e.target.value, was); // keeps the pick only if it still exists
