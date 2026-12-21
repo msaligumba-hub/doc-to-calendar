@@ -36,3 +36,12 @@ test('listEvents maps timed and all-day', async () => {
     { id: 'b', title: '(no title)', date: '2026-01-10', startTime: null },
   ]);
 });
+
+test('sign-in always shows the account chooser', async () => {
+  let cfg;
+  const gis = () => ({ accounts: { oauth2: { initTokenClient: (c) => { cfg = c; return { requestAccessToken: () => c.callback({ access_token: 'X', expires_in: 3600 }) }; } } } });
+  const store = memStore();
+  await createGoogle({ clientId: 'c', store, gis }).signIn();
+  assert.equal(cfg.prompt, 'select_account');
+  assert.equal(JSON.parse(store.getItem('g_token')).value, 'X');
+});
