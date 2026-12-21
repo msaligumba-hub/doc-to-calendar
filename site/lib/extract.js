@@ -37,7 +37,8 @@ const clean = (e) => ({
   yearAssumed: !!e.yearAssumed,
 });
 
-async function extractEvents({ client, text, imageBase64, mediaType, today, timeZone }) {
+async function extractEvents({ apiKey, fetchImpl = fetch, text, imageBase64, mediaType, today, timeZone }) {
+  if (!apiKey) throw Object.assign(new Error('Add your Claude API key in Settings'), { code: 'NO_KEY' });
   if (!text && !imageBase64) throw new Error('Provide text or an image');
   const content = [];
   if (imageBase64) content.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } });
@@ -49,16 +50,27 @@ async function extractEvents({ client, text, imageBase64, mediaType, today, time
       `If no time is written, set startTime and endTime to null. Use 24-hour HH:MM. Put anything useful (cost, who, what to bring) in notes.` +
       (text ? `\n\n---\n${text}` : ''),
   });
-  const res = await client.messages.create({
-    model: MODEL,
-    max_tokens: 2000,
-    tools: [TOOL],
-    tool_choice: { type: 'tool', name: 'record_events' },
-    messages: [{ role: 'user', content }],
+  const r = await fetchImpl('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 2000,
+      tools: [TOOL],
+      tool_choice: { type: 'tool', name: 'record_events' },
+      messages: [{ role: 'user', content }],
+    }),
   });
+  const res = await r.json();
+  if (!r.ok) throw new Error(res?.error?.message || `Claude error ${r.status}`);
   const block = res.content.find((b) => b.type === 'tool_use');
   const events = (block?.input?.events ?? []).map(clean);
   return events.filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
 }
 
-module.exports = { extractEvents };
+export { extractEvents };

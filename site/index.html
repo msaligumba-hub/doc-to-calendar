@@ -12,6 +12,13 @@
   <div id="auth"></div>
 </header>
 <main>
+  <details class="card" id="settings">
+    <summary>Settings</summary>
+    <p class="hint">Stored only in this browser. Set a low monthly spending limit on the Claude key in the Anthropic console.</p>
+    <label for="apiKey">Claude API key<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+    <label for="clientId">Google client ID<input id="clientId" type="text" autocomplete="off" placeholder="123-abc.apps.googleusercontent.com"></label>
+    <button id="saveSettings">Save</button> <button id="clearSettings" class="secondary">Clear keys</button>
+  </details>
   <section class="card">
     <h2>Add events</h2>
     <label class="file">Take or choose a photo
@@ -34,6 +41,7 @@
     <p id="calmsg"></p>
   </section>
 </main>
-<script src="app.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

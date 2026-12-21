@@ -1,4 +1,4 @@
-const { timedRange, addDays, fmtDateTime } = require('./events');
+import { timedRange, addDays, fmtDateTime } from './events.js';
 
 const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const compact = (s) => s.replace(/[-:]/g, '');
@@ -22,4 +22,4 @@ function toIcs(events) {
   return lines.join('\r\n') + '\r\n';
 }
 
-module.exports = { toIcs };
+export { toIcs };

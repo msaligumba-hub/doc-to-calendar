@@ -36,4 +36,4 @@ function toGoogleEvent(ev, timeZone) {
   return out;
 }
 
-module.exports = { toGoogleEvent, timedRange, addDays, fmtDateTime };
+export { toGoogleEvent, timedRange, addDays, fmtDateTime };

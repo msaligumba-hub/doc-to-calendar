@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { toGoogleEvent } = require('../lib/events');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toGoogleEvent } from '../site/lib/events.js';
 
 const base = { title: 'T', date: '2026-01-09', startTime: null, endTime: null, location: '', notes: '', yearAssumed: false };
 

@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGoogle } from '../site/lib/google.js';
+
+const memStore = (init) => { const m = new Map(init); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+const tok = (exp) => [['g_token', JSON.stringify({ value: 'T', exp })]];
+
+test('not signed in -> NOT_SIGNED_IN, no request', async () => {
+  let n = 0;
+  const g = createGoogle({ clientId: 'c', store: memStore(), fetchImpl: async () => { n++; } });
+  await assert.rejects(() => g.createEvent({ title: 'a', date: '2026-01-01' }, 'UTC'), { code: 'NOT_SIGNED_IN' });
+  assert.equal(n, 0);
+});
+test('expired token counts as signed out', () => {
+  assert.equal(createGoogle({ clientId: 'c', store: memStore(tok(Date.now() - 1)) }).isSignedIn(), false);
+});
+test('createEvent posts mapped event with bearer token', async () => {
+  let seen;
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async (u, i) => { seen = { u, i }; return { ok: true, status: 200, json: async () => ({ id: '1', htmlLink: 'L' }) }; } });
+  const r = await g.createEvent({ title: 'a', date: '2026-01-09', startTime: '18:00' }, 'UTC');
+  assert.deepEqual(r, { id: '1', htmlLink: 'L' });
+  assert.equal(seen.i.headers.authorization, 'Bearer T');
+  assert.equal(JSON.parse(seen.i.body).start.dateTime, '2026-01-09T18:00:00');
+});
+test('401 clears token and throws NOT_SIGNED_IN', async () => {
+  const store = memStore(tok(Date.now() + 3600e3));
+  const g = createGoogle({ clientId: 'c', store, fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({}) }) });
+  await assert.rejects(() => g.listEvents(2026, 1, 'UTC'), { code: 'NOT_SIGNED_IN' });
+  assert.equal(store.getItem('g_token'), null);
+});
+test('listEvents maps timed and all-day', async () => {
+  const items = [{ id: 'a', summary: 'X', start: { dateTime: '2026-01-09T18:30:00-06:00' } }, { id: 'b', start: { date: '2026-01-10' } }];
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ items }) }) });
+  assert.deepEqual(await g.listEvents(2026, 1, 'America/Chicago'), [
+    { id: 'a', title: 'X', date: '2026-01-09', startTime: '18:30' },
+    { id: 'b', title: '(no title)', date: '2026-01-10', startTime: null },
+  ]);
+});

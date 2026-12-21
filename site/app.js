@@ -1,21 +1,37 @@
+import { extractEvents } from './lib/extract.js';
+import { toIcs } from './lib/ics.js';
+import { createGoogle } from './lib/google.js';
+
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const $ = (id) => document.getElementById(id);
 let image = null; // {base64, mediaType}
 let view = new Date(); view.setDate(1);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const api = async (path, opts) => {
-  const r = await fetch(path, opts);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(body.error || `Error ${r.status}`), { status: r.status });
-  return body;
-};
-const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const setting = (k) => localStorage.getItem(k) || '';
+let g = createGoogle({ clientId: setting('clientId') });
 
+$('apiKey').value = setting('apiKey');
+$('clientId').value = setting('clientId');
+if (!setting('apiKey') || !setting('clientId')) $('settings').open = true;
+$('saveSettings').addEventListener('click', () => {
+  localStorage.setItem('apiKey', $('apiKey').value.trim());
+  localStorage.setItem('clientId', $('clientId').value.trim());
+  g = createGoogle({ clientId: setting('clientId') });
+  $('settings').open = false; refreshAuth(); loadMonth();
+});
+$('clearSettings').addEventListener('click', () => {
+  localStorage.removeItem('apiKey'); localStorage.removeItem('clientId'); sessionStorage.clear();
+  $('apiKey').value = ''; $('clientId').value = ''; g = createGoogle({ clientId: '' }); refreshAuth(); loadMonth();
+});
+
+async function signIn() {
+  try { await g.signIn(); await refreshAuth(); loadMonth(); } catch (e) { $('msg').textContent = e.message; $('msg').className = 'err'; }
+}
 async function refreshAuth() {
-  const { signedIn } = await api('/api/status');
-  $('auth').innerHTML = signedIn ? '<span class="ok">Google connected</span>' : '<a class="btn" href="/auth/google">Sign in with Google</a>';
-  return signedIn;
+  $('auth').innerHTML = g.isSignedIn() ? '<span class="ok">Google connected</span>' : '<button id="signin">Sign in with Google</button>';
+  $('signin')?.addEventListener('click', signIn);
+  return g.isSignedIn();
 }
 
 // ---- photo ----
@@ -41,7 +57,7 @@ $('extract').addEventListener('click', async () => {
   if (!text && !image) { msg.textContent = 'Choose a photo or paste some text first.'; msg.className = 'err'; return; }
   $('extract').disabled = true; msg.textContent = 'Reading…'; $('review').innerHTML = '';
   try {
-    const { events } = await post('/api/extract', { text, imageBase64: image?.base64, mediaType: image?.mediaType, timeZone: tz });
+    const events = await extractEvents({ apiKey: setting('apiKey'), text, imageBase64: image?.base64, mediaType: image?.mediaType, today: new Date().toLocaleDateString('en-CA'), timeZone: tz });
     msg.textContent = events.length ? `Found ${events.length} event${events.length > 1 ? 's' : ''}. Check them, then add.` : 'No events found.';
     events.forEach(renderCard);
   } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
@@ -68,20 +84,21 @@ function renderCard(ev) {
   el.querySelector('[data-act=add]').addEventListener('click', async (e) => {
     e.target.disabled = true; status.className = 'status'; status.textContent = 'Adding…';
     try {
-      const r = await post('/api/events', { event: read(), timeZone: tz });
+      const r = await g.createEvent(read(), tz);
       status.className = 'status ok'; status.innerHTML = `Added. <a href="${esc(r.htmlLink)}" target="_blank" rel="noopener">Open in Google Calendar</a>`;
       loadMonth();
     } catch (err) {
       e.target.disabled = false; status.className = 'status err';
-      if (err.message === 'NOT_SIGNED_IN') { status.innerHTML = 'Not signed in. <a href="/auth/google">Sign in with Google</a>, then try again.'; refreshAuth(); }
+      if (err.code === 'NOT_SIGNED_IN') { status.innerHTML = 'Google sign-in expired. <button class="secondary" id="resign">Sign in again</button>'; status.querySelector('#resign').addEventListener('click', signIn); refreshAuth(); }
       else status.textContent = err.message;
     }
   });
   el.querySelector('[data-act=ics]').addEventListener('click', async () => {
     try {
-      const r = await fetch('/api/ics', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [read()] }) });
-      if (!r.ok) throw new Error((await r.json()).error);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'event.ics'; a.click();
+      const ev = read();
+      if (!ev.title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date)) throw new Error('Event needs a title and a date');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([toIcs([ev])], { type: 'text/calendar' })); a.download = 'event.ics'; a.click();
     } catch (err) { status.className = 'status err'; status.textContent = err.message; }
   });
   $('review').appendChild(el);
@@ -93,8 +110,8 @@ async function loadMonth() {
   $('monthTitle').textContent = view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   let events = [];
   $('calmsg').textContent = '';
-  try { events = (await api(`/api/calendar?year=${y}&month=${m}&timeZone=${encodeURIComponent(tz)}`)).events; }
-  catch (e) { $('calmsg').textContent = e.message === 'NOT_SIGNED_IN' ? 'Sign in with Google to see your calendar.' : e.message; }
+  try { events = await g.listEvents(y, m, tz); }
+  catch (e) { $('calmsg').textContent = e.code === 'NOT_SIGNED_IN' ? 'Sign in with Google to see your calendar.' : e.message; }
   const by = {}; events.forEach((e) => (by[e.date] ||= []).push(e));
   const first = new Date(y, m - 1, 1), start = new Date(y, m - 1, 1 - first.getDay());
   const todayKey = new Date().toLocaleDateString('en-CA');

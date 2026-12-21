@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { toIcs } = require('../lib/ics');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toIcs } from '../site/lib/ics.js';
 
 const ev = { title: 'Lunch, with; Bob\nok', date: '2026-01-09', startTime: '12:00', endTime: '13:00', location: 'Hall, A', notes: '', yearAssumed: false };
 

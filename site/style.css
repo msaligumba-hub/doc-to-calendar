@@ -24,3 +24,4 @@ label.file { color:var(--ink); }
 .grid .today .d { background:var(--accent); color:#fff; border-radius:50%; display:inline-block; width:1.5em; text-align:center; }
 .grid .out { background:#fafbfc; color:#aab; }
 .ev { background:#e3edfb; border-radius:3px; margin-top:2px; padding:1px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#settings summary { cursor:pointer; font-weight:600; } .hint { color:var(--muted); font-size:.85rem; }
