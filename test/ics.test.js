@@ -20,3 +20,12 @@ test('all-day uses VALUE=DATE', () => {
   assert.ok(s.includes('DTSTART;VALUE=DATE:20260109'));
   assert.ok(s.includes('DTEND;VALUE=DATE:20260110'));
 });
+
+test('reminder adds a VALARM', () => {
+  const s = toIcs([{ ...ev, reminder: 30 }]);
+  assert.ok(s.includes('BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-PT30M\r\nEND:VALARM'));
+});
+test('no reminder or none -> no VALARM', () => {
+  assert.ok(!toIcs([ev]).includes('VALARM'));
+  assert.ok(!toIcs([{ ...ev, reminder: 'none' }]).includes('VALARM'));
+});

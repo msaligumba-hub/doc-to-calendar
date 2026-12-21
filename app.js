@@ -13,6 +13,25 @@ const CLIENT_ID = '533608465466-82eolnbvppjsr8kbmd2vbtca47ord8c2.apps.googleuser
 const setting = (k) => localStorage.getItem(k) || '';
 let g = createGoogle({ clientId: CLIENT_ID });
 
+// ---- theme ----
+const COLORS = { Green: '#2f6b4f', Blue: '#2b5fa8', Purple: '#6b4ba1', Rose: '#b23a5a', Amber: '#a8501f', Slate: '#3f4a5a' };
+const dark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const color = COLORS[setting('color')] ? setting('color') : 'Green';
+  const mode = ['light', 'dark', 'auto'].includes(setting('mode')) ? setting('mode') : 'auto';
+  const resolved = mode === 'auto' ? (dark.matches ? 'dark' : 'light') : mode;
+  document.documentElement.style.setProperty('--accent', COLORS[color]);
+  document.documentElement.dataset.mode = resolved;
+  document.querySelector('meta[name=theme-color]').content = resolved === 'dark' ? '#161513' : '#f7f4ee';
+  document.querySelectorAll('.swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === color)));
+  document.querySelectorAll('#modes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+}
+$('swatches').innerHTML = Object.entries(COLORS).map(([n, c]) => `<button class="swatch" style="--c:${c}" data-color="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('');
+$('swatches').addEventListener('click', (e) => { const b = e.target.closest('.swatch'); if (b) { localStorage.setItem('color', b.dataset.color); applyTheme(); } });
+$('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { localStorage.setItem('mode', b.dataset.mode); applyTheme(); } });
+dark.addEventListener('change', applyTheme);
+applyTheme();
+
 $('apiKey').value = setting('apiKey');
 const showSettings = (on) => { $('settings').hidden = !on; $('gear').setAttribute('aria-expanded', String(on)); };
 showSettings(!setting('apiKey'));
@@ -72,6 +91,10 @@ function leaf(date) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
   return m ? `<b>${MONTHS[+m[2] - 1]}</b><span>${+m[3]}</span>` : '<b>---</b><span>?</span>';
 }
+const REM_TIMED = [['', 'Calendar default'], ['none', 'No reminder'], ['0', 'At start time'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['1440', '1 day before']];
+const REM_ALLDAY = [['', 'Calendar default'], ['none', 'No reminder'], ['900', 'Day before, 9 AM'], ['2340', '2 days before, 9 AM'], ['9540', '1 week before, 9 AM']];
+const remOptions = (allDay, cur) => (allDay ? REM_ALLDAY : REM_TIMED).map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
+
 function field(name, label, type, value, cls = '') {
   return `<div class="${cls}"><label>${label}<input type="${type}" data-f="${name}" value="${esc(value)}"></label></div>`;
 }
@@ -83,12 +106,17 @@ function renderCard(ev) {
     `<div class="ev-top"><div class="leaf">${leaf(ev.date)}</div><div class="t">${field('title', 'Title', 'text', ev.title)}</div></div>` +
     `<div class="fields">${field('date', 'Date', 'date', ev.date, 'wide')}` +
     `${field('startTime', 'Start', 'time', ev.startTime || '')}${field('endTime', 'End', 'time', ev.endTime || '')}` +
-    `${field('location', 'Location', 'text', ev.location, 'wide')}${field('notes', 'Notes', 'text', ev.notes, 'wide')}</div>` +
+    `${field('location', 'Location', 'text', ev.location, 'wide')}${field('notes', 'Notes', 'text', ev.notes, 'wide')}` +
+    `<div class="wide"><label>Reminder<select data-f="reminder">${remOptions(!ev.startTime, '')}</select></label></div></div>` +
     '<div class="actions"><button class="btn primary" data-act="add">Add to Google Calendar</button><button class="btn" data-act="ics">Download .ics</button><div class="status" role="status"></div></div>';
+  const rem = el.querySelector('[data-f=reminder]');
+  el.querySelector('[data-f=startTime]').addEventListener('input', (e) => {
+    const was = rem.value; rem.innerHTML = remOptions(!e.target.value, was); // keeps the pick only if it still exists
+  });
   el.querySelector('[data-f=date]').addEventListener('input', (e) => { el.querySelector('.leaf').innerHTML = leaf(e.target.value); });
   const read = () => {
     const o = {}; el.querySelectorAll('[data-f]').forEach((i) => { o[i.dataset.f] = i.value; });
-    return { ...o, startTime: o.startTime || null, endTime: o.endTime || null, yearAssumed: false };
+    return { ...o, startTime: o.startTime || null, endTime: o.endTime || null, yearAssumed: false, reminder: o.reminder === '' ? undefined : o.reminder === 'none' ? 'none' : Number(o.reminder) };
   };
   const status = el.querySelector('.status');
   el.querySelector('[data-act=add]').addEventListener('click', async (e) => {

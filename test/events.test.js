@@ -27,3 +27,20 @@ test('all-day rolls over year and month', () => {
   assert.equal(toGoogleEvent({ ...base, date: '2026-12-31' }, 'UTC').end.date, '2027-01-01');
   assert.equal(toGoogleEvent({ ...base, date: '2026-02-28' }, 'UTC').end.date, '2026-03-01');
 });
+
+test('no reminder field leaves calendar default', () => {
+  assert.equal('reminders' in toGoogleEvent({ ...base, startTime: '18:00' }, 'UTC'), false);
+});
+test('numeric reminder becomes a popup override', () => {
+  const g = toGoogleEvent({ ...base, startTime: '18:00', reminder: 30 }, 'UTC');
+  assert.deepEqual(g.reminders, { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] });
+});
+test('reminder 0 is kept (at start time)', () => {
+  assert.equal(toGoogleEvent({ ...base, startTime: '18:00', reminder: 0 }, 'UTC').reminders.overrides[0].minutes, 0);
+});
+test('reminder none removes all reminders', () => {
+  assert.deepEqual(toGoogleEvent({ ...base, reminder: 'none' }, 'UTC').reminders, { useDefault: false, overrides: [] });
+});
+test('garbage reminder is ignored', () => {
+  for (const r of [-5, NaN, 99999, 'soon']) assert.equal('reminders' in toGoogleEvent({ ...base, reminder: r }, 'UTC'), false);
+});
