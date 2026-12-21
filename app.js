@@ -9,7 +9,7 @@ let view = new Date(); view.setDate(1);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Public by design: a Google OAuth client ID is not a secret.
-const CLIENT_ID = '159846987578-i8fk3injf7iecdd2j65tg10if67u21uj.apps.googleusercontent.com';
+const CLIENT_ID = '533608465466-82eolnbvppjsr8kbmd2vbtca47ord8c2.apps.googleusercontent.com';
 const setting = (k) => localStorage.getItem(k) || '';
 let g = createGoogle({ clientId: CLIENT_ID });
 
