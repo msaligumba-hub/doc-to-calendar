@@ -5,13 +5,13 @@ Take a photo of a document or paste a message. Claude reads the events, you chec
 ## Hosting (GitHub Pages + your domain)
 
 1. Repo **Settings > Pages > Source: GitHub Actions**. Each push to `main` deploys the `site/` folder.
-2. Custom domain: in Settings > Pages enter e.g. `calendar.yourdomain.com`, and at your DNS provider add a `CNAME` record `calendar` pointing to `msaligumba-hub.github.io`. Tick **Enforce HTTPS** once it is available. (GitHub also writes a `site/CNAME` file if you add one yourself with the domain on one line.)
+2. Custom domain: in Settings > Pages enter e.g. `calendar.marksph.art`, and at your DNS provider add a `CNAME` record `calendar` pointing to `msaligumba-hub.github.io`. Tick **Enforce HTTPS** once it is available. The repo already includes `site/CNAME` with this domain.
 
 ## Google setup (once)
 
 1. console.cloud.google.com: create a project, enable **Google Calendar API**.
 2. OAuth consent screen: **Internal** (Workspace) or External with yourself as a test user. Add scope `.../auth/calendar.events`.
-3. Credentials > OAuth client ID > **Web application**. Authorized JavaScript origins: `https://calendar.yourdomain.com` (and `http://localhost:3000` for local testing). No redirect URI needed.
+3. Credentials > OAuth client ID > **Web application**. Authorized JavaScript origins: `https://calendar.marksph.art` (and `http://localhost:3000` for local testing). No redirect URI needed.
 
 ## Claude key
 
