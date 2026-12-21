@@ -12,6 +12,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const CLIENT_ID = '533608465466-82eolnbvppjsr8kbmd2vbtca47ord8c2.apps.googleusercontent.com';
 const setting = (k) => localStorage.getItem(k) || '';
 let g = createGoogle({ clientId: CLIENT_ID, store: localStorage });
+const mk2 = () => createGoogle({ clientId: CLIENT_ID, store: localStorage, tokenKey: 'g_token2' });
+let g2 = mk2();
 
 // ---- theme ----
 const COLORS = { Green: '#2f6b4f', Blue: '#2b5fa8', Purple: '#6b4ba1', Rose: '#b23a5a', Amber: '#a8501f', Slate: '#3f4a5a' };
@@ -33,16 +35,18 @@ dark.addEventListener('change', applyTheme);
 applyTheme();
 
 $('apiKey').value = setting('apiKey');
+$('copyEmail').value = setting('copyEmail');
 const showSettings = (on) => { $('settings').hidden = !on; $('gear').setAttribute('aria-expanded', String(on)); };
 showSettings(!setting('apiKey'));
 $('gear').addEventListener('click', () => showSettings($('settings').hidden));
 $('saveSettings').addEventListener('click', () => {
   localStorage.setItem('apiKey', $('apiKey').value.trim());
-  g = createGoogle({ clientId: CLIENT_ID, store: localStorage });
+  g = createGoogle({ clientId: CLIENT_ID, store: localStorage }); g2 = mk2();
+  localStorage.setItem('copyEmail', $('copyEmail').value.trim());
   showSettings(false); refreshAuth(); loadMonth();
 });
 $('clearSettings').addEventListener('click', () => {
-  localStorage.removeItem('apiKey'); localStorage.removeItem('g_token'); localStorage.removeItem('g_seen');
+  localStorage.removeItem('apiKey'); localStorage.removeItem('g_token'); localStorage.removeItem('g_token2'); localStorage.removeItem('copyEmail'); $('copyEmail').value = ''; showCopyStatus(); localStorage.removeItem('g_seen');
   $('apiKey').value = ''; g = createGoogle({ clientId: CLIENT_ID, store: localStorage }); refreshAuth(); loadMonth();
 });
 
@@ -54,6 +58,27 @@ async function refreshAuth() {
   $('signin')?.addEventListener('click', signIn);
   return g.isSignedIn();
 }
+
+const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+function showCopyStatus(text = '', bad = false) {
+  const el = $('copyStatus');
+  el.className = 'hint' + (bad ? ' err' : '');
+  el.textContent = text || (setting('copyEmail') ? (g2.isSignedIn() ? `Copies go to ${setting('copyEmail')}` : 'Not connected yet') : '');
+}
+$('connectCopy').addEventListener('click', async () => {
+  const email = $('copyEmail').value.trim();
+  if (!validEmail(email)) return showCopyStatus('Enter a full email address', true);
+  localStorage.setItem('copyEmail', email);
+  if (!g.isSignedIn()) return showCopyStatus('Sign in to your main calendar first', true);
+  try {
+    showCopyStatus('Waiting for Google');
+    await g2.signIn('select_account', email);
+    const [a, b] = await Promise.all([g.calendarName(), g2.calendarName()]);
+    if (a && a === b) { g2.signOut(); return showCopyStatus('That is the same account as your main calendar. Choose the other one', true); }
+    showCopyStatus(`Connected: ${b || email}`);
+  } catch (e) { showCopyStatus(e.message, true); }
+});
+showCopyStatus();
 
 $('refresh').addEventListener('click', () => {
   if ($('review').children.length && !confirm('Refresh the app? Events you have not added yet will be lost.')) return;
@@ -100,6 +125,26 @@ const REM_TIMED = [['', 'Calendar default'], ['none', 'No reminder'], ['0', 'At 
 const REM_ALLDAY = [['', 'Calendar default'], ['none', 'No reminder'], ['900', 'Day before, 9 AM'], ['2340', '2 days before, 9 AM'], ['9540', '1 week before, 9 AM']];
 const remOptions = (allDay, cur) => (allDay ? REM_ALLDAY : REM_TIMED).map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
 
+async function copyEvent(ev, email, status) {
+  const line = document.createElement('div');
+  status.appendChild(line);
+  const tryCopy = async () => {
+    try {
+      const r = await g2.createEvent(ev, tz);
+      line.className = 'ok'; line.textContent = `Also added to ${r.account || email}`;
+    } catch (e) {
+      line.className = 'err';
+      if (e.code === 'NOT_SIGNED_IN') {
+        line.innerHTML = `Not copied: sign in to ${esc(email)} first. <button class="btn sm">Sign in and copy</button>`;
+        line.querySelector('button').addEventListener('click', async () => {
+          try { await g2.signIn('select_account', email); await tryCopy(); } catch (e2) { line.textContent = e2.message; }
+        });
+      } else line.textContent = `Not copied to ${email}: ${e.message}`;
+    }
+  };
+  await tryCopy();
+}
+
 function field(name, label, type, value, cls = '') {
   return `<div class="${cls}"><label>${label}<input type="${type}" data-f="${name}" value="${esc(value)}"></label></div>`;
 }
@@ -134,9 +179,13 @@ function renderCard(ev) {
   el.querySelector('[data-act=add]').addEventListener('click', async (e) => {
     e.target.disabled = true; status.className = 'status'; status.textContent = 'Adding';
     try {
-      const r = await g.createEvent(read(), tz);
-      status.className = 'status ok'; status.innerHTML = `Added to your calendar. <a href="${esc(r.htmlLink)}" target="_blank" rel="noopener">Open in Google Calendar</a>`;
+      const ev = read();
+      const r = await g.createEvent(ev, tz);
+      status.className = 'status ok';
+      status.innerHTML = `Added${r.account ? ' to ' + esc(r.account) : ''}. <a href="${esc(r.htmlLink)}" target="_blank" rel="noopener">Open in Google Calendar</a>`;
       loadMonth();
+      const copyTo = setting('copyEmail');
+      if (copyTo) await copyEvent(ev, copyTo, status);
     } catch (err) {
       e.target.disabled = false; status.className = 'status err';
       if (err.code === 'NOT_SIGNED_IN') { status.innerHTML = 'Google sign-in expired. <button class="btn sm" id="resign">Sign in again</button>'; status.querySelector('#resign').addEventListener('click', signIn); refreshAuth(); }
@@ -191,5 +240,10 @@ async function renewQuietly() {
   if (g.isSignedIn() || !setting('g_seen')) return;
   try { await g.silentSignIn(); await refreshAuth(); loadMonth(); } catch { /* needs a tap */ }
 }
-refreshAuth().then(loadMonth).then(renewQuietly);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renewQuietly(); });
+async function renewCopyQuietly() {
+  const email = setting('copyEmail');
+  if (!email || g2.isSignedIn() || !setting('g_seen')) return;
+  try { await g2.silentSignIn(email); showCopyStatus(); } catch { /* needs a tap */ }
+}
+refreshAuth().then(loadMonth).then(renewQuietly).then(renewCopyQuietly);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renewQuietly().then(renewCopyQuietly); });

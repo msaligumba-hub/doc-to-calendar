@@ -18,7 +18,7 @@ test('createEvent posts mapped event with bearer token', async () => {
   let seen;
   const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async (u, i) => { seen = { u, i }; return { ok: true, status: 200, json: async () => ({ id: '1', htmlLink: 'L' }) }; } });
   const r = await g.createEvent({ title: 'a', date: '2026-01-09', startTime: '18:00' }, 'UTC');
-  assert.deepEqual(r, { id: '1', htmlLink: 'L' });
+  assert.deepEqual(r, { id: '1', htmlLink: 'L', account: '' });
   assert.equal(seen.i.headers.authorization, 'Bearer T');
   assert.equal(JSON.parse(seen.i.body).start.dateTime, '2026-01-09T18:00:00');
 });
@@ -55,4 +55,31 @@ test('silentSignIn asks Google for no prompt', async () => {
 test('silent sign-in failure rejects, not hangs', async () => {
   const gis = () => ({ accounts: { oauth2: { initTokenClient: (c) => ({ requestAccessToken: () => c.error_callback({ type: 'popup_failed_to_open' }) }) } } });
   await assert.rejects(() => createGoogle({ clientId: 'c', store: memStore(), gis }).silentSignIn(), /popup_failed_to_open/);
+});
+
+test('sign-in passes an account hint', async () => {
+  let cfg;
+  const gis = () => ({ accounts: { oauth2: { initTokenClient: (c) => { cfg = c; return { requestAccessToken: () => c.callback({ access_token: 'X', expires_in: 3600 }) }; } } } });
+  await createGoogle({ clientId: 'c', store: memStore(), gis }).signIn('select_account', 'me@example.com');
+  assert.equal(cfg.hint, 'me@example.com');
+});
+test('two accounts keep separate tokens', async () => {
+  const store = memStore();
+  const gis = (t) => () => ({ accounts: { oauth2: { initTokenClient: (c) => ({ requestAccessToken: () => c.callback({ access_token: t, expires_in: 3600 }) }) } } });
+  const a = createGoogle({ clientId: 'c', store, gis: gis('A') });
+  const b = createGoogle({ clientId: 'c', store, tokenKey: 'g_token2', gis: gis('B') });
+  await a.signIn(); await b.signIn();
+  assert.equal(JSON.parse(store.getItem('g_token')).value, 'A');
+  assert.equal(JSON.parse(store.getItem('g_token2')).value, 'B');
+  b.signOut();
+  assert.equal(a.isSignedIn(), true);
+  assert.equal(b.isSignedIn(), false);
+});
+test('createEvent reports which account it landed on', async () => {
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id: '1', htmlLink: 'L', organizer: { email: 'a@b.com' } }) }) });
+  assert.equal((await g.createEvent({ title: 'a', date: '2026-01-01' }, 'UTC')).account, 'a@b.com');
+});
+test('calendarName returns the calendar owner label', async () => {
+  const g = createGoogle({ clientId: 'c', store: memStore(tok(Date.now() + 3600e3)), fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ summary: 'me@x.org', items: [] }) }) });
+  assert.equal(await g.calendarName(), 'me@x.org');
 });
